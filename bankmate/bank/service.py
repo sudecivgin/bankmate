@@ -47,6 +47,21 @@ def _get_account(db: Session, customer_id: int, account_id: int | None) -> Accou
     return account
 
 
+def _lock_accounts(db: Session, customer_id: int, to_iban: str) -> None:
+    """Row-lock every account a transfer touches and reload their balances.
+
+    Concurrent confirmations then run one after another, so balance and daily-limit
+    checks see each other's results. Locking in id order avoids deadlocks.
+    """
+    db.scalars(
+        select(Account)
+        .where((Account.customer_id == customer_id) | (Account.iban == to_iban))
+        .order_by(Account.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+
+
 def get_customer_profile(db: Session, customer_id: int) -> dict:
     customer = db.get(Customer, customer_id)
     if customer is None:
@@ -226,12 +241,14 @@ def confirm_transfer(
         raise BankError("Onay bekleyen böyle bir transfer bulunamadı.")
     if pending.status != TransferStatus.PENDING:
         raise BankError("Bu transfer zaten sonuçlanmış.")
+    _lock_accounts(db, customer_id, pending.to_iban)
     account = _get_account(db, customer_id, pending.from_account_id)
 
     ttl = timedelta(seconds=get_settings().transfer_approval_ttl_seconds)
     if now - pending.created_at > ttl:
         pending.status = TransferStatus.EXPIRED
         pending.decided_at = now
+        db.commit()  # keep the status: the error below would otherwise roll it back
         raise BankError("Onay süresi doldu, transfer iptal edildi. Lütfen yeniden başlatın.")
 
     if not approve:
