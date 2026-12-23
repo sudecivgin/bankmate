@@ -40,6 +40,7 @@ from bankmate.rag.retriever import Retriever
 Route = Literal["account", "knowledge", "general"]
 MAX_HISTORY = 20
 MAX_TOOL_ROUNDS = 6
+TOOL_LIMIT_REPLY = "Bu isteği tamamlayamadım. Lütfen sorunuzu daha kısa adımlarla tekrar sorun."
 
 
 class BankState(TypedDict, total=False):
@@ -90,6 +91,17 @@ def _recent_history(messages: list[AnyMessage]) -> list[AnyMessage]:
     return recent
 
 
+def _tool_rounds(messages: list[AnyMessage]) -> int:
+    """Tool-calling rounds since the latest user message."""
+    rounds = 0
+    for m in reversed(messages):
+        if isinstance(m, HumanMessage):
+            break
+        if isinstance(m, AIMessage) and m.tool_calls:
+            rounds += 1
+    return rounds
+
+
 def parse_route(text: str) -> Route:
     word = re.findall(r"account|knowledge|general", text.lower())
     return word[0] if word else "general"  # type: ignore[return-value]
@@ -134,6 +146,9 @@ def build_graph(
             profile = service.get_customer_profile(db, state["customer_id"])
         system = prompts.ACCOUNT_PROMPT.format(first_name=profile["first_name"], today=date.today().isoformat())
         reply = account_llm.invoke([SystemMessage(system), *_recent_history(state["messages"])])
+        if reply.tool_calls and _tool_rounds(state["messages"]) >= MAX_TOOL_ROUNDS:
+            # Never leave an unanswered tool call in history: chat APIs reject it.
+            reply = AIMessage(TOOL_LIMIT_REPLY)
         return {"messages": [reply]}
 
     def approval(state: BankState) -> dict:
@@ -158,8 +173,7 @@ def build_graph(
 
     def after_account(state: BankState) -> Literal["tools", "__end__"]:
         last = state["messages"][-1]
-        rounds = sum(1 for m in state["messages"][-2 * MAX_TOOL_ROUNDS:] if isinstance(m, ToolMessage))
-        if isinstance(last, AIMessage) and last.tool_calls and rounds < MAX_TOOL_ROUNDS:
+        if isinstance(last, AIMessage) and last.tool_calls:
             return "tools"
         return END
 

@@ -7,7 +7,7 @@ from bankmate.bank import service
 from bankmate.bank.seed import make_tr_iban
 from bankmate.bank.service import BankError
 from bankmate.db import session_scope
-from bankmate.models import Account
+from bankmate.models import Account, PendingTransfer
 from tests.conftest import NOW
 
 EXTERNAL_IBAN = "TR330006100519786457841326"
@@ -94,3 +94,12 @@ def test_internal_transfer_credits_recipient(session_factory):
 def test_seeded_ibans_are_valid():
     from bankmate.guardrails.pii import is_valid_iban
     assert all(is_valid_iban(make_tr_iban(n)) for n in range(1000, 1100))
+
+
+def test_expired_status_survives_the_error(session_factory):
+    with session_scope(session_factory) as db:
+        staged = service.request_transfer(db, 1, EXTERNAL_IBAN, "Ali Veli", 100, now=NOW)
+    with pytest.raises(BankError), session_scope(session_factory) as db:
+        service.confirm_transfer(db, 1, staged["transfer_id"], True, now=NOW + timedelta(minutes=10))
+    with session_scope(session_factory) as db:
+        assert db.get(PendingTransfer, staged["transfer_id"]).status == "expired"

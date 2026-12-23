@@ -119,3 +119,21 @@ def test_sessions_are_isolated_per_customer(make_assistant):
     s2 = assistant.graph.get_state(assistant._config("same-session", 2)).values
     assert s1["customer_id"] == 1 and s2["customer_id"] == 2
     assert len(s1["messages"]) == 2 and len(s2["messages"]) == 2
+
+
+def test_tool_limit_is_per_question(make_assistant):
+    # Fresh message objects per turn: a reused one keeps its id and would replace history.
+    script = []
+    for _ in range(3):
+        script += ["account", *[tool_call("get_accounts", {}) for _ in range(3)], "Tamam."]
+    assistant, _ = make_assistant(script)
+    for _ in range(3):
+        assert assistant.chat("s1", 1, "Hesaplarım?").reply == "Tamam."
+
+
+def test_tool_limit_leaves_no_unanswered_call(make_assistant):
+    assistant, _ = make_assistant(["account", *[tool_call("get_accounts", {}) for _ in range(7)]])
+    result = assistant.chat("s1", 1, "Hesaplarım?")
+    assert "tamamlayamadım" in result.reply
+    last = assistant.graph.get_state(assistant._config("s1", 1)).values["messages"][-1]
+    assert not last.tool_calls

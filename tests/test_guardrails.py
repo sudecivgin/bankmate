@@ -73,3 +73,12 @@ def test_injection_blocked(text):
 ])
 def test_normal_questions_allowed(text):
     assert screen_input(text).allowed
+
+
+def test_dashed_iban_is_masked():
+    dashed = "TR33-0006-1005-1978-6457-8413-26"
+    masked, vault = tokenize(f"{dashed} hesabına gönder")
+    assert "[IBAN_1]" in masked and "0006" not in masked
+    assert resolve_iban("[IBAN_1]", vault) == IBAN
+    assert is_valid_iban(dashed)
+    assert "0006" not in redact_output(dashed)

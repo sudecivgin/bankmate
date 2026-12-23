@@ -9,7 +9,7 @@ Identifiers are masked before a message reaches the LLM (names are not detected)
 
 import re
 
-IBAN_RE = re.compile(r"\bTR\d{2}(?:\s?\d{4}){5}\s?\d{2}\b", re.IGNORECASE)
+IBAN_RE = re.compile(r"\bTR\d{2}(?:[\s-]?\d{4}){5}[\s-]?\d{2}\b", re.IGNORECASE)
 TCKN_RE = re.compile(r"\b[1-9]\d{10}\b")
 CARD_RE = re.compile(r"\b\d(?:[ -]?\d){12,18}\b")
 EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
@@ -18,7 +18,7 @@ IBAN_TOKEN_RE = re.compile(r"\[IBAN_\d+\]")
 
 
 def normalize_iban(iban: str) -> str:
-    return re.sub(r"\s+", "", iban).upper()
+    return re.sub(r"[\s-]+", "", iban).upper()
 
 
 def is_valid_iban(iban: str) -> bool:
