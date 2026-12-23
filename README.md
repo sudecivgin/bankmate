@@ -4,11 +4,11 @@ BankMate is a retail-banking assistant built as a **multi-agent system**. It ans
 fee questions from the bank's own documents with citations (**RAG**). It looks up the logged-in
 customer's balances, transactions and spending through **tool calling**. It can also prepare money
 transfers, which only execute after the **customer approves them**. The same banking capabilities
-are exposed as an **MCP server**, so any MCP host can use them.
+are exposed as an **MCP server**, so any MCP host can use them. Customers can type or **talk** to it.
 
-The project focuses on what matters in a regulated environment: personal data never reaches the
-LLM, tools can't access other customers, money never moves without a human decision, and the
-system is measured with an evaluation set.
+The project focuses on what matters in a regulated environment: identifiers such as IBANs, card
+numbers and national IDs are masked before typed messages reach the LLM, tools can't access other
+customers, money never moves without a human decision, and an evaluation set measures the system.
 
 > ⚠️ BankMate is a **fictional bank**. All customers, accounts, fees and rates are fake demo data.
 
@@ -27,15 +27,18 @@ system is measured with an evaluation set.
 | **Human-in-the-loop** | LangGraph `interrupt()` pauses the graph at transfer approval; the app resumes it with approve or reject |
 | **Guardrails** | Prompt-injection screening (TR + EN), **PII tokenization** (IBAN → `[IBAN_1]`), redaction of national ID, card, phone and e-mail, and output redaction |
 | **Security by design** | `customer_id` is injected from the session into tools (`InjectedState`), so the LLM can't choose whose data to read. Business rules are enforced in code (limits, balance, IBAN checksum, approval expiry) |
+| **Voice** | Speech-to-text and text-to-speech with Gemini. Transcripts go through the same guardrails as typed messages, and transfers still need the on-screen button |
 | **Memory** | Per-session conversation memory via LangGraph checkpointers; each thread is bound to its customer |
 | **Evaluation** | 32-case dataset: routing accuracy, retrieval hit rate, fact accuracy, abstention, approval gating, injection blocking |
-| **Engineering** | FastAPI, SQLAlchemy 2, Docker Compose, 44 offline tests with a scripted fake LLM, GitHub Actions CI |
+| **Engineering** | FastAPI, SQLAlchemy 2, Docker Compose, 55 offline tests with a scripted fake LLM, GitHub Actions CI |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
     UI[Web UI / mobile app] -->|REST| API[FastAPI]
+    UI <-->|audio| V1[Voice endpoints<br/>STT + TTS]
+    V1 -->|transcript| UI
     API --> G1[Input guard<br/>injection screen + PII tokenization]
     G1 --> R{Router}
     R -->|knowledge| K[Knowledge agent<br/>RAG + citations]
@@ -64,6 +67,25 @@ flowchart LR
 5. The graph hits `interrupt()`, and the UI shows an approval card with a masked IBAN.
 6. On **Approve**, the rules are re-checked and the transfer executes. On **Reject**, a new message,
    or after 5 minutes, it is cancelled.
+
+## Voice
+
+Tap the microphone, speak, and tap again. The browser converts the recording to 16 kHz mono WAV and:
+
+1. `POST /api/voice/transcribe` turns the audio into text. Dictated IBANs are normalized so the PII
+   tokenizer can recognize them.
+2. The transcript is sent to `/api/chat` like a typed message, so injection screening, IBAN
+   tokenization and transfer approval all apply.
+3. `POST /api/voice/speak` reads the reply aloud, with PII masked and citation markers removed.
+
+Saying "yes" never approves a transfer. Only the on-screen button does.
+
+## Privacy limits
+
+- Names typed by the customer, the customer's first name and transaction data needed for an answer
+  do reach the LLM. Only IBANs, card numbers, national IDs, phone numbers and e-mails are masked.
+- Audio is sent to the speech model **before** any masking, because masking needs text. A real bank
+  would use a self-hosted speech model or an approved provider here.
 
 ## Quickstart
 
@@ -130,7 +152,7 @@ pytest -q
 ```
 
 The tests run offline. A scripted fake chat model and hashing embeddings stand in for Gemini, so
-the graph, tools, approval flow, guardrails, API and MCP server are tested end to end without an
+the graph, tools, approval flow, guardrails, voice flow, API and MCP server are tested end to end without an
 API key.
 
 ## Project structure
@@ -142,6 +164,7 @@ bankmate/
   guardrails/   pii.py (tokenize / validate / redact), injection.py
   rag/          ingest.py (chunking), store.py (pgvector + in-memory), retriever.py
   api.py        FastAPI endpoints
+  voice.py      speech-to-text and text-to-speech
   mcp_server.py MCP server
   web/          single-file chat UI
 data/docs/      fictional bank policies (the RAG corpus)
@@ -168,7 +191,8 @@ tests/          offline test suite
 - Persistent conversation memory with `PostgresSaver`
 - Self-hosted model option via Ollama for on-prem deployments
 - LoRA fine-tuned intent classifier to replace the LLM router
-- Voice channel (speech-to-text → agent → text-to-speech) in a mobile client
+- React Native client for the voice channel
+- Self-hosted speech models, so audio never leaves the bank
 - Tracing and monitoring (Langfuse / OpenTelemetry)
 
 ## License

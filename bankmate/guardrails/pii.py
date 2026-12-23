@@ -1,6 +1,6 @@
 """PII detection, validation, tokenization and masking.
 
-The LLM never sees raw personal data:
+Identifiers are masked before a message reaches the LLM (names are not detected):
 * IBANs in user messages are replaced with reversible tokens like ``[IBAN_1]``. The mapping
   lives in the conversation state (the "vault"), and tools resolve tokens back to real IBANs.
 * TCKNs (Turkish national IDs), card numbers, e-mails and phone numbers are redacted outright.
