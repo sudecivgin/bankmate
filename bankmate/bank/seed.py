@@ -14,7 +14,7 @@ BANK_CODE = "00099"  # fictional bank code
 # Fictional people with common names, so the demo's customer list reads naturally.
 CUSTOMER_NAMES = [
     "Sude Yılmaz", "Helin Kaya", "Deniz Demir", "Işıl Şahin",
-    "Yaşar Çelik", "Bora Yıldız", "Sudem Aydın", "Emre Arslan",
+    "Yaşar Çelik", "Bora Yıldız", "Sudem", "Emre Arslan",
     "Selin Doğan", "Burak Kılıç", "Ece Aslan", "Can Koç",
     "Gizem Kurt", "Murat Özdemir", "İrem Polat", "Kerem Erdoğan",
     "Ceren Güneş", "Oğuz Aksoy", "Buse Çetin", "Onur Taş",
