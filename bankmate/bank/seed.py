@@ -11,6 +11,15 @@ from bankmate.models import Account, Customer, Transaction
 
 BANK_CODE = "00099"  # fictional bank code
 
+# Fictional people with common names, so the demo's customer list reads naturally.
+CUSTOMER_NAMES = [
+    "Sude Yılmaz", "Helin Kaya", "Deniz Demir", "Işıl Şahin",
+    "Yaşar Çelik", "Bora Yıldız", "Sudem", "Emre Arslan",
+    "Selin Doğan", "Burak Kılıç", "Ece Aslan", "Can Koç",
+    "Gizem Kurt", "Murat Özdemir", "İrem Polat", "Kerem Erdoğan",
+    "Ceren Güneş", "Oğuz Aksoy", "Buse Çetin", "Onur Taş",
+]
+
 SPENDING = {
     "market": (["Migros", "A101", "BİM", "Şok", "CarrefourSA"], (80, 1800)),
     "restoran": (["Yemeksepeti", "Getir Yemek", "Kahve Dünyası", "Starbucks", "Lokanta"], (60, 900)),
@@ -44,8 +53,8 @@ def seed(db: Session, n_customers: int = 20, random_seed: int = 42, now: datetim
     now = now or datetime.now()
     account_no = 1000
 
-    for _ in range(n_customers):
-        name = f"{fake.first_name()} {fake.last_name()}"
+    for i in range(n_customers):
+        name = CUSTOMER_NAMES[i % len(CUSTOMER_NAMES)]
         customer = Customer(
             full_name=name,
             national_id=make_tckn(rng),
