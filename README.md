@@ -30,7 +30,7 @@ customers, money never moves without a human decision, and an evaluation set mea
 | **Voice** | Speech-to-text and text-to-speech with Gemini. Transcripts go through the same guardrails as typed messages, and transfers still need the on-screen button |
 | **Memory** | Per-session conversation memory via LangGraph checkpointers; each thread is bound to its customer |
 | **Evaluation** | 32-case dataset: routing accuracy, retrieval hit rate, fact accuracy, abstention, approval gating, injection blocking |
-| **Engineering** | FastAPI, SQLAlchemy 2, Docker Compose, 55 offline tests with a scripted fake LLM, GitHub Actions CI |
+| **Engineering** | FastAPI, SQLAlchemy 2, Docker Compose, 59 offline tests with a scripted fake LLM, GitHub Actions CI |
 
 ## Architecture
 
@@ -67,6 +67,8 @@ flowchart LR
 5. The graph hits `interrupt()`, and the UI shows an approval card with a masked IBAN.
 6. On **Approve**, the rules are re-checked and the transfer executes. On **Reject**, a new message,
    or after 5 minutes, it is cancelled.
+   Accounts are row-locked while a transfer executes, so two approvals at the same time can't
+   spend the same money.
 
 ## Voice
 
@@ -107,6 +109,24 @@ pip install -e ".[dev]"
 cp .env.example .env          # set GOOGLE_API_KEY and DATABASE_URL (Postgres with pgvector)
 uvicorn bankmate.api:app --reload
 ```
+
+On **Windows** (PowerShell), with no database server to install:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+copy .env.example .env
+notepad .env
+python -m uvicorn bankmate.api:app
+```
+
+In `.env`, set `GOOGLE_API_KEY`, `DATABASE_URL=sqlite:///bankmate.db` and `VECTOR_STORE=memory`,
+then open http://localhost:8000. Dependencies are listed in `pyproject.toml`, so there is no
+`requirements.txt`.
+
+If Gemini answers `503 UNAVAILABLE` (the model is busy), wait a minute, or add
+`GEMINI_CHAT_MODEL=gemini-flash-lite-latest` to `.env` and restart.
 
 To try it without pgvector, set `VECTOR_STORE=memory`. Any Postgres works then, and so does SQLite:
 `DATABASE_URL=sqlite:///bankmate.db`.
