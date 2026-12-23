@@ -15,6 +15,11 @@ class Settings(BaseSettings):
     embedding_dim: int = 768
     llm_temperature: float = 0.1
 
+    # Voice
+    gemini_stt_model: str = "gemini-flash-latest"
+    gemini_tts_model: str = "gemini-3.8-flash-tts"
+    tts_voice: str = "Aoede"
+
     # Storage
     database_url: str = "postgresql+psycopg://bankmate:bankmate@localhost:5432/bankmate"
     # "pgvector" in production, "memory" for local experiments and tests

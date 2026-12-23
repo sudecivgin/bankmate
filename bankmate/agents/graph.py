@@ -6,7 +6,7 @@
                            └─ prepare_transfer succeeded → approval (human-in-the-loop) → END
 
 Input screening, PII tokenization and output redaction wrap the graph (see assistant.py), so
-nothing inside the graph ever sees raw personal data.
+the LLM sees IBAN tokens instead of real IBANs. Names are not masked.
 """
 
 import json

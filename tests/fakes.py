@@ -11,6 +11,8 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
+from bankmate.voice import as_wav
+
 
 class ScriptedChatModel(BaseChatModel):
     """Returns scripted replies in order. A reply may be a function of the prompt messages."""
@@ -61,3 +63,21 @@ class HashEmbeddings(Embeddings):
 
     def embed_query(self, text: str) -> list[float]:
         return self._embed(text)
+
+
+class FakeVoice:
+    """Returns scripted transcripts (or raises scripted errors) and records what it speaks."""
+
+    def __init__(self, transcripts: list) -> None:
+        self.transcripts = list(transcripts)
+        self.spoken: list[str] = []
+
+    def transcribe(self, audio: bytes, mime_type: str) -> str:
+        item = self.transcripts.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    def synthesize(self, text: str) -> bytes:
+        self.spoken.append(text)
+        return as_wav(b"\x00\x00" * 2400, "audio/l16; rate=24000")
